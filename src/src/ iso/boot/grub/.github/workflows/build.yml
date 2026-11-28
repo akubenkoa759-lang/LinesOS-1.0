@@ -1,0 +1,48 @@
+name: Build LinesOS 1.0
+
+on:
+  push:
+    branches: [ "main", "master" ]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Скачать исходный код
+        uses: actions/checkout@v4
+
+      - name: Установить компилятор и GRUB
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-multilib nasm grub-pc-bin grub-common xorriso
+
+      - name: Скомпилировать ядро и собрать LinesOS.iso
+        run: |
+          nasm -f elf32 src/boot.s -o boot.o
+          g++ -m32 -ffreestanding -O2 -Wall -Wextra -fno-exceptions -fno-rtti -nostdlib -c src/kernel.cpp -o kernel.o
+          ld -m elf_i386 -T linker.ld boot.o kernel.o -o iso/boot/kernel.bin
+          grub-mkrescue -o LinesOS.iso iso
+
+      - name: Подготовить сайт для GitHub Pages
+        run: |
+          mkdir -p site
+          cp index.html site/
+          cp LinesOS.iso site/
+
+      - name: Загрузить артефакт (скачиваемый ISO)
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinesOS-1.0-ISO
+          path: LinesOS.iso
+
+      - name: Опубликовать живое демо на GitHub Pages
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
